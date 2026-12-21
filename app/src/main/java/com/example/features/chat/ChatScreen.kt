@@ -450,16 +450,17 @@ fun ChatScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                         )
-                        Surface(
+                        IconButton(
                             onClick = { viewModel.removeImageAt(idx) },
-                            color = Color.Black.copy(alpha = 0.65f),
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(2.dp)
-                                .size(22.dp)
+                            modifier = Modifier.align(Alignment.TopEnd)
                         ) {
-                            Icon(Icons.Rounded.Close, "Remove image", tint = Color.White, modifier = Modifier.padding(3.dp))
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.65f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(22.dp)
+                            ) {
+                                Icon(Icons.Rounded.Close, "Remove image", tint = Color.White, modifier = Modifier.padding(3.dp))
+                            }
                         }
                     }
                 }
