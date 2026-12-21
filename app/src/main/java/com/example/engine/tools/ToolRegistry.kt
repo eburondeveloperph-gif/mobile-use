@@ -110,8 +110,12 @@ class ToolRegistry(
         args: Map<String, Any?>,
         result: ToolExecutionResult,
     ) {
-        val argsJson = runCatching { JSONObject(args).toString() }.getOrDefault("{}")
-        val resJson = runCatching { JSONObject(result.data).toString() }.getOrDefault(result.summary)
+        val safeArgs = com.example.core.security.SensitiveDataRedactor.redactMap(args)
+        val safeData = com.example.core.security.SensitiveDataRedactor.redactMap(result.data)
+        val argsJson = runCatching { JSONObject(safeArgs).toString() }.getOrDefault("{}")
+        val resJson = runCatching { JSONObject(safeData).toString() }.getOrDefault(
+            com.example.core.security.SensitiveDataRedactor.redactText(result.summary)
+        )
         repository.logToolExecution(
             conversationId = conversationId,
             toolName = toolName,

@@ -20,9 +20,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +64,9 @@ import com.example.ui.theme.NovaMint
 fun SettingsScreen(
     viewModel: NovaViewModel,
     onSignOut: () -> Unit,
+    onOpenMobileControl: () -> Unit = {},
+    onOpenProviders: () -> Unit = {},
+    onOpenActivityConsole: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
@@ -88,6 +95,35 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        // Mobile Control & Multi-Model Orchestration
+        item {
+            SettingsCard("Mobile Control & AI Orchestration") {
+                SettingsNavRow(
+                    icon = Icons.Rounded.AccessibilityNew,
+                    title = "Enable Mobile Control",
+                    subtitle = "Accessibility, screen capture, overlay & permissions",
+                    testTag = "open_mobile_control_button",
+                    onClick = onOpenMobileControl
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SettingsNavRow(
+                    icon = Icons.Rounded.Hub,
+                    title = "AI Workers & Model Providers",
+                    subtitle = "7 specialist workers, Keystore API keys & routing",
+                    testTag = "open_providers_button",
+                    onClick = onOpenProviders
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SettingsNavRow(
+                    icon = Icons.Rounded.Terminal,
+                    title = "Activity & Dev Console",
+                    subtitle = "Live pipeline, task controls, logs & Emergency Stop",
+                    testTag = "open_activity_console_button",
+                    onClick = onOpenActivityConsole
+                )
+            }
         }
 
         // Model Configuration
@@ -318,5 +354,38 @@ private fun ToggleRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsNavRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = NovaCyan)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

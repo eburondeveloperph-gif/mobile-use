@@ -32,10 +32,24 @@ import com.example.engine.audio.FullDuplexAudioEngine
 import com.example.engine.live.GeminiLiveSessionManager
 import com.example.engine.live.LiveUiState
 import com.example.engine.screen.ScreenCaptureEngine
+import com.example.agents.AgentOrchestrator
+import com.example.agents.SpecialistWorkerRunner
+import com.example.androidnative.application.ApplicationManager
+import com.example.androidnative.privileged.PrivilegedOperationManager
+import com.example.core.database.NovaRoomDatabase
+import com.example.core.permissions.PermissionManager
+import com.example.core.security.SecureCredentialStore
+import com.example.engine.tools.AgentToolRegistrations
 import com.example.engine.tools.NativeToolExecutors
 import com.example.engine.tools.ToolDefinition
 import com.example.engine.tools.ToolRegistry
 import com.example.engine.vision.CameraVisionEngine
+import com.example.execution.ActionAuthorizationEngine
+import com.example.execution.ActivityLogManager
+import com.example.execution.TaskManager
+import com.example.knowledge.KnowledgeBaseRepository
+import com.example.providers.ProviderConfigStore
+import com.example.providers.ProviderRouter
 import com.example.services.FloatingOrbService
 import com.example.services.LiveSessionService
 import com.google.firebase.ai.type.Content
@@ -82,6 +96,21 @@ class NovaViewModel(
     val cameraEngine = CameraVisionEngine()
     val screenEngine = ScreenCaptureEngine(appContext)
     val toolRegistry = ToolRegistry(repository)
+
+    // Mobile-Use & Multi-Model Orchestration Layer
+    val permissionManager = PermissionManager(appContext)
+    val credentialStore = SecureCredentialStore(appContext)
+    val providerConfigStore = ProviderConfigStore(appContext, credentialStore)
+    val providerRouter = ProviderRouter(providerConfigStore)
+    val applicationManager = ApplicationManager(appContext)
+    val privilegedManager = PrivilegedOperationManager(appContext)
+    val authorizationEngine = ActionAuthorizationEngine()
+    private val roomDb = NovaRoomDatabase.getInstance(appContext)
+    val knowledgeBase = KnowledgeBaseRepository(roomDb.knowledgeDao())
+    val activityLog = ActivityLogManager(roomDb.agentOpsDao(), viewModelScope)
+    val taskManager = TaskManager(roomDb.agentOpsDao(), viewModelScope, activityLog)
+    lateinit var orchestrator: AgentOrchestrator
+        private set
 
     private lateinit var aiEngine: NovaAiEngine
     val liveSessionManager: GeminiLiveSessionManager
@@ -189,13 +218,62 @@ class NovaViewModel(
             }
         )
         executors.registerAll(toolRegistry)
+
+        val workerRunner = SpecialistWorkerRunner(
+            providerRouter = providerRouter,
+            toolRegistry = toolRegistry,
+            knowledgeBase = knowledgeBase,
+            applicationManager = applicationManager,
+            authorizationEngine = authorizationEngine,
+            taskManager = taskManager,
+            activityLog = activityLog
+        )
+        orchestrator = AgentOrchestrator(
+            scope = viewModelScope,
+            taskManager = taskManager,
+            workerRunner = workerRunner,
+            authorizationEngine = authorizationEngine,
+            activityLog = activityLog,
+            onLiveUpdate = { updateText ->
+                if (liveSessionManager.isSessionActive()) {
+                    liveSessionManager.pushSystemUpdate(viewModelScope, updateText)
+                }
+                FloatingOrbService.updateStatus(
+                    label = taskManager.activeTask()?.let { "${it.progressPercent}% • ${it.workerRole.displayName}" } ?: "Ready",
+                    isBusy = taskManager.activeTask() != null
+                )
+            }
+        )
+
+        val agentTools = AgentToolRegistrations(
+            permissionManager = permissionManager,
+            applicationManager = applicationManager,
+            privilegedManager = privilegedManager,
+            knowledgeBase = knowledgeBase,
+            taskManager = taskManager,
+            orchestrator = { orchestrator },
+            latestScreenFrame = { screenEngine.latestFrame.value },
+            analyzeImage = { bmp, question -> aiEngine.analyzeImage(bmp, question) },
+            disabledToolsProvider = { localSettings.value.disabledTools + permissionManager.unavailableTools() }
+        )
+        agentTools.registerAll(toolRegistry)
+
         registeredTools = toolRegistry.allDefinitions()
         liveSessionManager = GeminiLiveSessionManager(audioEngine, toolRegistry)
         liveState = liveSessionManager.state
 
+        permissionManager.attachScreenShareProvider { screenEngine.isSharing.value }
+        FloatingOrbService.onEmergencyStopCallback = { orchestrator.emergencyStop() }
+
         viewModelScope.launch {
+            knowledgeBase.ensureSeeded()
+            permissionManager.refresh()
             repository.ensureUserProfile(appContext.getString(R.string.default_system_instruction))
         }
+    }
+
+    fun refreshPermissions() {
+        permissionManager.refresh()
     }
 
     private fun activeSystemInstruction(): String =
@@ -654,12 +732,15 @@ class NovaViewModel(
     }
 
     fun cleanupOnSignOut() {
+        orchestrator.emergencyStop()
         stopGeneration()
         endLiveConversation()
         FloatingOrbService.stop(appContext)
     }
 
     override fun onCleared() {
+        FloatingOrbService.onEmergencyStopCallback = null
+        taskManager.cancelAllActive()
         liveSessionManager.stopSession()
         screenEngine.stop()
         audioEngine.releaseAll()

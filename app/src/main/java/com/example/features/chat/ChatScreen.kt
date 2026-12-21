@@ -310,6 +310,51 @@ fun ChatScreen(
             }
         }
 
+        // Active delegated specialist worker banner
+        val agentTasks by viewModel.taskManager.tasks.collectAsStateWithLifecycle()
+        val runningTask = agentTasks.firstOrNull {
+            it.status == com.example.execution.AgentTaskStatus.RUNNING ||
+                it.status == com.example.execution.AgentTaskStatus.PAUSED ||
+                it.status == com.example.execution.AgentTaskStatus.AWAITING_CONFIRMATION
+        }
+        AnimatedVisibility(visible = runningTask != null) {
+            runningTask?.let { task ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${task.workerRole.displayName} • ${task.progressPercent}% (${task.status.label})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NovaMint
+                            )
+                            Text(
+                                text = task.currentStep,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = { viewModel.orchestrator.emergencyStop() },
+                            modifier = Modifier.testTag("chat_banner_stop_task")
+                        ) {
+                            Icon(Icons.Rounded.Stop, "Emergency stop task", tint = NovaRose, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // Error banner
         composer.errorBanner?.let { err ->
             Surface(

@@ -245,6 +245,17 @@ class GeminiLiveSessionManager(
         }
     }
 
+    fun isSessionActive(): Boolean = liveSession != null
+
+    fun pushSystemUpdate(scope: CoroutineScope, message: String) {
+        val session = liveSession ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                session.send(message)
+            }
+        }
+    }
+
     fun sendTextPrompt(scope: CoroutineScope, text: String) {
         val session = liveSession ?: return
         scope.launch(Dispatchers.IO) {
