@@ -3,10 +3,11 @@ package com.example.features.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,30 +15,46 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +63,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -53,26 +73,38 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.common.SUPPORTED_CHAT_MODELS
 import com.example.core.common.SUPPORTED_VOICES
-import com.example.core.common.ThemeMode
 import com.example.core.diagnostics.DiagnosticsManager
 import com.example.features.chat.NovaViewModel
-import com.example.ui.theme.NovaCyan
-import com.example.ui.theme.NovaMint
+import com.example.ui.theme.SolarOrange
+import com.example.ui.theme.SurfaceDark1
+import com.example.ui.theme.SurfaceDark2
+import com.example.ui.theme.VoidObsidian
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: NovaViewModel,
     onSignOut: () -> Unit,
+    onBack: () -> Unit = {},
     onOpenMobileControl: () -> Unit = {},
     onOpenProviders: () -> Unit = {},
     onOpenActivityConsole: () -> Unit = {},
+    onOpenConnectors: () -> Unit = {},
+    onOpenSkills: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val local by viewModel.localSettings.collectAsStateWithLifecycle()
-    val composer by viewModel.composer.collectAsStateWithLifecycle()
     val diagnostics by DiagnosticsManager.snapshot.collectAsStateWithLifecycle()
+
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showModelDialog by remember { mutableStateOf(false) }
+    var showThinkingDialog by remember { mutableStateOf(false) }
+    var showSafetyDialog by remember { mutableStateOf(false) }
+    var showSysInstructionDialog by remember { mutableStateOf(false) }
+
+    var selectedLanguage by remember { mutableStateOf("English + Filipino") }
+    var selectedThinking by remember { mutableStateOf("Low") }
 
     var sysInstructionDraft by remember { mutableStateOf("") }
     LaunchedEffect(profile?.systemInstruction) {
@@ -81,294 +113,512 @@ fun SettingsScreen(
         }
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    val currentVoiceName = SUPPORTED_VOICES.firstOrNull { it.id == (profile?.preferredVoice ?: "Bodi") }?.displayName
+        ?: profile?.preferredVoice ?: "Fola"
+
+    val currentModelLabel = SUPPORTED_CHAT_MODELS.firstOrNull { it.id == (profile?.preferredModel ?: "gemini-4-live") }?.label
+        ?: "Gemini Live 1"
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(VoidObsidian)
             .statusBarsPadding()
     ) {
-        item {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = profile?.email ?: profile?.displayName ?: "Authenticated Google Workspace",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        // Mobile Control & Multi-Model Orchestration
-        item {
-            SettingsCard("Mobile Control & AI Orchestration") {
-                SettingsNavRow(
-                    icon = Icons.Rounded.AccessibilityNew,
-                    title = "Enable Mobile Control",
-                    subtitle = "Accessibility, screen capture, overlay & permissions",
-                    testTag = "open_mobile_control_button",
-                    onClick = onOpenMobileControl
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SettingsNavRow(
-                    icon = Icons.Rounded.Hub,
-                    title = "AI Workers & Model Providers",
-                    subtitle = "7 specialist workers, Keystore API keys & routing",
-                    testTag = "open_providers_button",
-                    onClick = onOpenProviders
-                )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SettingsNavRow(
-                    icon = Icons.Rounded.Terminal,
-                    title = "Activity & Dev Console",
-                    subtitle = "Live pipeline, task controls, logs & Emergency Stop",
-                    testTag = "open_activity_console_button",
-                    onClick = onOpenActivityConsole
-                )
-            }
-        }
-
-        // Model Configuration
-        item {
-            SettingsCard("Model & Connection") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SUPPORTED_CHAT_MODELS.forEach { m ->
-                        FilterChip(
-                            selected = (profile?.preferredModel ?: "gemini-4-hydrogen") == m.id,
-                            onClick = { viewModel.updatePreferredModel(m.id) },
-                            label = { Text(m.label.removePrefix("Gemini ")) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                ToggleRow(
-                    title = "Google Search Grounding",
-                    subtitle = "Use gemini-helium live web citations",
-                    checked = profile?.groundingEnabled ?: true,
-                    onCheckedChange = { viewModel.updateGroundingEnabled(it) }
-                )
-                Spacer(Modifier.height(8.dp))
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 32.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            // Header: matching Screen 3 with back arrow and Settings title
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = { viewModel.runConnectionTest() },
-                        modifier = Modifier.testTag("test_connection_button")
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("settings_back_button")
                     ) {
-                        Icon(Icons.Rounded.NetworkCheck, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Test Connection")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
                     }
-                    composer.connectionTestResult?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = NovaMint, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(4.dp))
+                    Column {
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = profile?.email ?: profile?.displayName ?: "Google Workspace Account",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // SECTION: VOICE & LANGUAGE
+            item {
+                SettingsSectionHeader("VOICE & LANGUAGE")
+                SettingsGroupCard {
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Mic,
+                        title = "Voice",
+                        trailingText = currentVoiceName,
+                        testTag = "settings_voice_row",
+                        onClick = { showVoiceDialog = true }
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Language,
+                        title = "Language",
+                        trailingText = selectedLanguage,
+                        testTag = "settings_language_row",
+                        onClick = { showLanguageDialog = true }
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.ClosedCaption,
+                        title = "Captions",
+                        checked = profile?.liveCaptionsEnabled ?: true,
+                        testTag = "settings_captions_toggle",
+                        onCheckedChange = { viewModel.updateLiveCaptionsPref(it) }
+                    )
+                }
+            }
+
+            // SECTION: BRAIN
+            item {
+                SettingsSectionHeader("BRAIN")
+                SettingsGroupCard {
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Psychology,
+                        title = "Model",
+                        trailingText = currentModelLabel,
+                        testTag = "settings_model_row",
+                        onClick = { showModelDialog = true }
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Lightbulb,
+                        title = "Thinking",
+                        trailingText = selectedThinking,
+                        testTag = "settings_thinking_row",
+                        onClick = { showThinkingDialog = true }
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Search,
+                        title = "Google Search Grounding",
+                        checked = profile?.groundingEnabled ?: true,
+                        testTag = "settings_grounding_toggle",
+                        onCheckedChange = { viewModel.updateGroundingEnabled(it) }
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.EditNote,
+                        title = "System Instruction",
+                        trailingText = if (sysInstructionDraft.isBlank()) "Default" else "Custom",
+                        testTag = "settings_instruction_row",
+                        onClick = { showSysInstructionDialog = true }
+                    )
+                }
+            }
+
+            // SECTION: PHONE CONTROL
+            item {
+                SettingsSectionHeader("PHONE CONTROL")
+                SettingsGroupCard {
+                    SettingsRowItemWithStatusDot(
+                        icon = Icons.Rounded.Smartphone,
+                        title = "Screen reading",
+                        statusText = "On",
+                        dotColor = SolarOrange,
+                        testTag = "settings_screen_reading_row",
+                        onClick = onOpenMobileControl
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Visibility,
+                        title = "Look at screen",
+                        trailingText = "On demand",
+                        testTag = "settings_look_screen_row",
+                        onClick = onOpenMobileControl
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.RadioButtonChecked,
+                        title = "Floating orb",
+                        checked = local.floatingOrbEnabled,
+                        testTag = "settings_floating_orb_toggle",
+                        onCheckedChange = { enable ->
+                            if (enable && !Settings.canDrawOverlays(context)) {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                                context.startActivity(intent)
+                            } else {
+                                viewModel.setFloatingOrb(enable)
+                            }
+                        }
+                    )
+                }
+            }
+
+            // SECTION: SAFETY
+            item {
+                SettingsSectionHeader("SAFETY")
+                SettingsGroupCard {
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Security,
+                        title = "Ask before send, pay, delete",
+                        trailingText = "Always",
+                        leadingTrailingIcon = Icons.Rounded.Lock,
+                        testTag = "settings_safety_row",
+                        onClick = { showSafetyDialog = true }
+                    )
+                }
+            }
+
+            // SECTION: EXTEND MAX
+            item {
+                SettingsSectionHeader("EXTEND MAX")
+                SettingsGroupCard {
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Hub,
+                        title = "Connectors",
+                        trailingText = "3 connected",
+                        testTag = "settings_connectors_row",
+                        onClick = onOpenConnectors
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "Skills",
+                        trailingText = "5 skills",
+                        testTag = "settings_skills_row",
+                        onClick = onOpenSkills
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Psychology,
+                        title = "AI Workers & Providers",
+                        trailingText = "7 workers",
+                        testTag = "settings_providers_row",
+                        onClick = onOpenProviders
+                    )
+                    SettingsDivider()
+                    SettingsRowItem(
+                        icon = Icons.Rounded.Terminal,
+                        title = "Activity & Dev Console",
+                        trailingText = "Live logs",
+                        testTag = "settings_dev_console_row",
+                        onClick = onOpenActivityConsole
+                    )
+                }
+            }
+
+            // Diagnostics and Sign Out
+            item {
+                Spacer(Modifier.height(18.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val report = DiagnosticsManager.exportReport()
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Export Diagnostic Report"))
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("export_diagnostics_button")
+                    ) {
+                        Icon(Icons.Rounded.Share, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Export Diagnostic Report")
+                    }
+
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171)),
+                        modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.Logout, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Sign out")
                     }
                 }
             }
         }
+    }
 
-        // Voice Presets
-        item {
-            SettingsCard("Voice & Appearance") {
-                Text("Live API Voice Preset", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Voice Selection Dialog
+    if (showVoiceDialog) {
+        AlertDialog(
+            onDismissRequest = { showVoiceDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("Select Live Voice", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SUPPORTED_VOICES.forEach { v ->
-                        FilterChip(
-                            selected = (profile?.preferredVoice ?: "Bodi") == v.id,
-                            onClick = { viewModel.updatePreferredVoice(v.id) },
-                            label = { Text(v.displayName) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Theme", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = ThemeMode.fromRaw(profile?.themeMode) == mode,
-                            onClick = { viewModel.updateThemeMode(mode) },
-                            label = { Text(mode.label) }
-                        )
-                    }
-                }
-            }
-        }
-
-        // System Instruction
-        item {
-            SettingsCard("System Instruction") {
-                OutlinedTextField(
-                    value = sysInstructionDraft,
-                    onValueChange = { sysInstructionDraft = it },
-                    minLines = 3,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { viewModel.updateSystemInstruction(sysInstructionDraft) },
-                    modifier = Modifier.testTag("save_system_instruction_button")
-                ) {
-                    Text("Save Instruction")
-                }
-            }
-        }
-
-        // Audio & Vision
-        item {
-            SettingsCard("Audio & Vision Tuning") {
-                ToggleRow("Echo Cancellation (AEC)", "Hardware echo removal", local.echoCancellation) {
-                    viewModel.updateLocalSettings { s -> s.copy(echoCancellation = it) }
-                }
-                ToggleRow("Noise Suppression", "Filter background noise", local.noiseSuppression) {
-                    viewModel.updateLocalSettings { s -> s.copy(noiseSuppression = it) }
-                }
-                ToggleRow("Live Captions", "Show real-time transcript in Live mode", profile?.liveCaptionsEnabled ?: true) {
-                    viewModel.updateLiveCaptionsPref(it)
-                }
-                ToggleRow("Adaptive Bandwidth", "Auto-scale frame rate on slow links", local.adaptiveBandwidth) {
-                    viewModel.updateLocalSettings { s -> s.copy(adaptiveBandwidth = it) }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Camera Vision FPS: ${local.cameraFps}", style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = local.cameraFps.toFloat(),
-                    onValueChange = { v -> viewModel.updateLocalSettings { s -> s.copy(cameraFps = v.toInt()) } },
-                    valueRange = 1f..5f,
-                    steps = 3
-                )
-                Text("JPEG Compression Quality: ${local.jpegQuality}%", style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = local.jpegQuality.toFloat(),
-                    onValueChange = { v -> viewModel.updateLocalSettings { s -> s.copy(jpegQuality = v.toInt()) } },
-                    valueRange = 35f..95f
-                )
-                ToggleRow(
-                    title = "Floating Conversation Orb",
-                    subtitle = "Display quick-launch bubble over apps",
-                    checked = local.floatingOrbEnabled,
-                    onCheckedChange = { enable ->
-                        if (enable && !Settings.canDrawOverlays(context)) {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                            context.startActivity(intent)
-                        } else {
-                            viewModel.setFloatingOrb(enable)
+                        Surface(
+                            onClick = {
+                                viewModel.updatePreferredVoice(v.id)
+                                showVoiceDialog = false
+                            },
+                            color = if (v.id == (profile?.preferredVoice ?: "Bodi")) SolarOrange.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(v.displayName, color = Color.White, fontWeight = FontWeight.Medium)
+                                if (v.id == (profile?.preferredVoice ?: "Bodi")) {
+                                    Text("Active", color = SolarOrange, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         }
                     }
-                )
-            }
-        }
-
-        // Developer Diagnostics
-        item {
-            SettingsCard("Developer Diagnostics") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.BugReport, null, tint = NovaCyan)
-                    Spacer(Modifier.width(8.dp))
-                    Text("State: ${diagnostics.connectionState.label} • ${diagnostics.activeModel}", style = MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.height(6.dp))
+            },
+            confirmButton = {
+                TextButton(onClick = { showVoiceDialog = false }) { Text("Close", color = SolarOrange) }
+            }
+        )
+    }
+
+    // Language Selection Dialog
+    if (showLanguageDialog) {
+        val languages = listOf("English + Filipino", "English Only", "Filipino (Tagalog)", "Spanish", "Japanese")
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("Language & Accent", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    languages.forEach { lang ->
+                        Surface(
+                            onClick = {
+                                selectedLanguage = lang
+                                showLanguageDialog = false
+                            },
+                            color = if (lang == selectedLanguage) SolarOrange.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(lang, color = Color.White, fontWeight = FontWeight.Medium)
+                                if (lang == selectedLanguage) {
+                                    Text("Active", color = SolarOrange, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) { Text("Close", color = SolarOrange) }
+            }
+        )
+    }
+
+    // Model Selection Dialog
+    if (showModelDialog) {
+        AlertDialog(
+            onDismissRequest = { showModelDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("AI Model", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SUPPORTED_CHAT_MODELS.forEach { m ->
+                        Surface(
+                            onClick = {
+                                viewModel.updatePreferredModel(m.id)
+                                showModelDialog = false
+                            },
+                            color = if (m.id == (profile?.preferredModel ?: "gemini-4-live")) SolarOrange.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Text(m.label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(m.id, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showModelDialog = false }) { Text("Close", color = SolarOrange) }
+            }
+        )
+    }
+
+    // Thinking Dialog
+    if (showThinkingDialog) {
+        val levels = listOf("Minimal", "Low", "Medium", "High")
+        AlertDialog(
+            onDismissRequest = { showThinkingDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("Reasoning & Thinking Budget", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    levels.forEach { lvl ->
+                        Surface(
+                            onClick = {
+                                selectedThinking = lvl
+                                showThinkingDialog = false
+                            },
+                            color = if (lvl == selectedThinking) SolarOrange.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(lvl, color = Color.White, fontWeight = FontWeight.Medium)
+                                if (lvl == selectedThinking) Text("Selected", color = SolarOrange, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThinkingDialog = false }) { Text("Close", color = SolarOrange) }
+            }
+        )
+    }
+
+    // Safety Dialog
+    if (showSafetyDialog) {
+        AlertDialog(
+            onDismissRequest = { showSafetyDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("Consequential Action Safeguards", color = Color.White) },
+            text = {
                 Text(
-                    text = "Session: ${diagnostics.activeSessionId}\n" +
-                        "Latency: ${diagnostics.lastLatencyMs}ms (avg ${diagnostics.avgLatencyMs}ms)\n" +
-                        "Requests: ${diagnostics.totalRequests} | Errors: ${diagnostics.errorCount}\n" +
-                        "Audio Tx/Rx: ${diagnostics.audioFramesSent} / ${diagnostics.audioChunksReceived}\n" +
-                        "Camera/Screen Frames: ${diagnostics.visionFramesSent} / ${diagnostics.screenFramesSent}\n" +
-                        "Tool Calls: ${diagnostics.toolCallsExecuted}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    "Max always pauses and displays the 'NEEDS YOUR OK' confirmation prompt before executing consequential actions, including sending emails/messages, initiating payments, deleting data, or modifying device security.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        val report = DiagnosticsManager.exportReport()
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, report)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Export Diagnostic Report"))
-                    }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showSafetyDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = SolarOrange)
                 ) {
-                    Icon(Icons.Rounded.Share, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Export Diagnostic Report")
+                    Text("Understood", color = Color.White)
                 }
             }
-        }
+        )
+    }
 
-        // Account
-        item {
-            HorizontalDivider()
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onSignOut,
-                modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Sign out")
+    // System Instruction Dialog
+    if (showSysInstructionDialog) {
+        AlertDialog(
+            onDismissRequest = { showSysInstructionDialog = false },
+            containerColor = SurfaceDark2,
+            title = { Text("System Instruction", color = Color.White) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Provide guidelines or behavioral context for Max.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = sysInstructionDraft,
+                        onValueChange = { sysInstructionDraft = it },
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateSystemInstruction(sysInstructionDraft)
+                        showSysInstructionDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = SolarOrange)
+                ) {
+                    Text("Save", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSysInstructionDialog = false }) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Spacer(Modifier.height(24.dp))
-        }
+        )
     }
 }
 
 @Composable
-private fun SettingsCard(
-    title: String,
-    content: @Composable () -> Unit,
-) {
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun SettingsGroupCard(content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = SurfaceDark1,
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
             content()
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+private fun SettingsDivider() {
+    HorizontalDivider(
+        color = Color.White.copy(alpha = 0.05f),
+        modifier = Modifier.padding(horizontal = 16.dp)
+    )
 }
 
 @Composable
-private fun SettingsNavRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SettingsRowItem(
+    icon: ImageVector,
     title: String,
-    subtitle: String,
+    trailingText: String,
     testTag: String,
+    leadingTrailingIcon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        color = androidx.compose.ui.graphics.Color.Transparent,
-        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
@@ -376,16 +626,89 @@ private fun SettingsNavRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = NovaCyan)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(icon, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+            if (leadingTrailingIcon != null) {
+                Icon(leadingTrailingIcon, contentDescription = null, tint = SolarOrange, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(trailingText, style = MaterialTheme.typography.bodyMedium, color = Color(0xFF94A3B8))
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun SettingsRowItemWithStatusDot(
+    icon: ImageVector,
+    title: String,
+    statusText: String,
+    dotColor: Color,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(statusText, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    icon: ImageVector,
+    title: String,
+    checked: Boolean,
+    testTag: String,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = SolarOrange,
+                uncheckedThumbColor = Color(0xFF94A3B8),
+                uncheckedTrackColor = Color(0xFF22232F)
+            ),
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }

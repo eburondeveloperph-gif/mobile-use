@@ -101,14 +101,14 @@ fun AuthScreen(
             )
     ) {
         Image(
-            painter = painterResource(R.drawable.nova_hero_orb_1797831611659),
-            contentDescription = "Nova Live luminous AI orb artwork",
-            contentScale = ContentScale.Crop,
-            alpha = 0.72f,
+            painter = painterResource(R.drawable.nova_hero_orb),
+            contentDescription = "Nova Live luminous solar orb artwork",
+            contentScale = ContentScale.Fit,
+            alpha = 0.88f,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(480.dp)
+                .size(340.dp)
                 .align(Alignment.TopCenter)
+                .padding(top = 40.dp)
         )
 
         Box(
@@ -117,8 +117,8 @@ fun AuthScreen(
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Transparent,
-                        0.45f to MidnightSlate.copy(alpha = 0.5f),
-                        0.72f to MidnightSlate.copy(alpha = 0.96f),
+                        0.40f to VoidObsidian.copy(alpha = 0.65f),
+                        0.75f to VoidObsidian.copy(alpha = 0.98f),
                         1.0f to VoidObsidian
                     )
                 )

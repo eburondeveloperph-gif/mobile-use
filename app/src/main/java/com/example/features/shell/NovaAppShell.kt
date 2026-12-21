@@ -6,8 +6,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,11 +56,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.features.activity.ActivityConsoleScreen
 import com.example.features.chat.ChatScreen
 import com.example.features.chat.NovaViewModel
+import com.example.features.connectors.ConnectorsScreen
 import com.example.features.history.HistoryScreen
 import com.example.features.live.LiveConversationScreen
 import com.example.features.mobilecontrol.EnableMobileControlScreen
 import com.example.features.providers.ModelProvidersScreen
 import com.example.features.settings.SettingsScreen
+import com.example.features.skills.SkillsScreen
 import com.example.features.tools.ToolsMemoryScreen
 import com.example.ui.theme.NovaRose
 
@@ -78,6 +82,8 @@ private enum class SettingsSubScreen {
     MOBILE_CONTROL,
     PROVIDERS,
     ACTIVITY_CONSOLE,
+    CONNECTORS,
+    SKILLS,
 }
 
 @Composable
@@ -90,7 +96,9 @@ fun NovaAppShell(
     val isLiveOpen by viewModel.isLiveScreenOpen.collectAsStateWithLifecycle()
     val pendingConfirm by viewModel.authorizationEngine.pendingConfirmation.collectAsStateWithLifecycle()
 
-    if (currentTab != AppTab.CHAT && !isLiveOpen && subScreen == SettingsSubScreen.NONE) {
+    if (subScreen != SettingsSubScreen.NONE) {
+        BackHandler { subScreen = SettingsSubScreen.NONE }
+    } else if (currentTab != AppTab.CHAT && !isLiveOpen) {
         BackHandler { currentTab = AppTab.CHAT }
     }
 
@@ -132,6 +140,12 @@ fun NovaAppShell(
                         viewModel = viewModel,
                         onBack = { subScreen = SettingsSubScreen.NONE }
                     )
+                    subScreen == SettingsSubScreen.CONNECTORS -> ConnectorsScreen(
+                        onBack = { subScreen = SettingsSubScreen.NONE }
+                    )
+                    subScreen == SettingsSubScreen.SKILLS -> SkillsScreen(
+                        onBack = { subScreen = SettingsSubScreen.NONE }
+                    )
                     currentTab == AppTab.CHAT -> {
                         // Canonical List-Detail on Expanded tablets/foldables
                         Box(modifier = Modifier.width(300.dp)) {
@@ -166,9 +180,12 @@ fun NovaAppShell(
                     currentTab == AppTab.SETTINGS -> SettingsScreen(
                         viewModel = viewModel,
                         onSignOut = onSignOut,
+                        onBack = { currentTab = AppTab.CHAT },
                         onOpenMobileControl = { subScreen = SettingsSubScreen.MOBILE_CONTROL },
                         onOpenProviders = { subScreen = SettingsSubScreen.PROVIDERS },
-                        onOpenActivityConsole = { subScreen = SettingsSubScreen.ACTIVITY_CONSOLE }
+                        onOpenActivityConsole = { subScreen = SettingsSubScreen.ACTIVITY_CONSOLE },
+                        onOpenConnectors = { subScreen = SettingsSubScreen.CONNECTORS },
+                        onOpenSkills = { subScreen = SettingsSubScreen.SKILLS }
                     )
                 }
             }
@@ -213,6 +230,12 @@ fun NovaAppShell(
                             viewModel = viewModel,
                             onBack = { subScreen = SettingsSubScreen.NONE }
                         )
+                        subScreen == SettingsSubScreen.CONNECTORS -> ConnectorsScreen(
+                            onBack = { subScreen = SettingsSubScreen.NONE }
+                        )
+                        subScreen == SettingsSubScreen.SKILLS -> SkillsScreen(
+                            onBack = { subScreen = SettingsSubScreen.NONE }
+                        )
                         currentTab == AppTab.CHAT -> ChatScreen(
                             viewModel = viewModel,
                             onOpenHistory = { currentTab = AppTab.HISTORY },
@@ -234,9 +257,12 @@ fun NovaAppShell(
                         currentTab == AppTab.SETTINGS -> SettingsScreen(
                             viewModel = viewModel,
                             onSignOut = onSignOut,
+                            onBack = { currentTab = AppTab.CHAT },
                             onOpenMobileControl = { subScreen = SettingsSubScreen.MOBILE_CONTROL },
                             onOpenProviders = { subScreen = SettingsSubScreen.PROVIDERS },
-                            onOpenActivityConsole = { subScreen = SettingsSubScreen.ACTIVITY_CONSOLE }
+                            onOpenActivityConsole = { subScreen = SettingsSubScreen.ACTIVITY_CONSOLE },
+                            onOpenConnectors = { subScreen = SettingsSubScreen.CONNECTORS },
+                            onOpenSkills = { subScreen = SettingsSubScreen.SKILLS }
                         )
                     }
                 }
@@ -256,24 +282,41 @@ fun NovaAppShell(
             )
         }
 
-        // Global explicit user confirmation dialog for consequential actions
+        // Global explicit user confirmation card ("NEEDS YOUR OK" style from user theme)
         pendingConfirm?.let { req ->
             AlertDialog(
                 onDismissRequest = { viewModel.authorizationEngine.denyCurrent() },
-                icon = { Icon(Icons.Rounded.Warning, null, tint = NovaRose) },
-                title = { Text("Confirm ${req.riskLevel.label} Action") },
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.border(1.5.dp, com.example.ui.theme.SolarOrange, RoundedCornerShape(24.dp)),
+                title = {
+                    Text(
+                        text = "NEEDS YOUR OK",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = com.example.ui.theme.SolarOrange
+                    )
+                },
                 text = {
                     Column {
-                        Text(req.reason, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(8.dp))
-                        Text("Target: ${req.targetApp}", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = "${req.reason} on ${req.targetApp}?",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Say yes or tap Approve",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         if (req.redactedParams.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 req.redactedParams,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.outline
                             )
                         }
                     }
@@ -281,10 +324,10 @@ fun NovaAppShell(
                 confirmButton = {
                     Button(
                         onClick = { viewModel.authorizationEngine.approveCurrent() },
-                        colors = ButtonDefaults.buttonColors(containerColor = NovaRose),
+                        colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.SolarOrange),
                         modifier = Modifier.testTag("confirm_action_approve")
                     ) {
-                        Text("Approve")
+                        Text("Approve", color = androidx.compose.ui.graphics.Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -292,7 +335,7 @@ fun NovaAppShell(
                         onClick = { viewModel.authorizationEngine.denyCurrent() },
                         modifier = Modifier.testTag("confirm_action_deny")
                     ) {
-                        Text("Deny")
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             )

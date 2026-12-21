@@ -90,10 +90,10 @@ class FloatingOrbService : Service() {
         })
 
         val orb = ImageView(this).apply {
-            setImageResource(R.drawable.nova_app_icon_1797831611076)
+            setImageResource(R.drawable.nova_app_icon_512)
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
-            background = orbRingDrawable(d, "#38BDF8")
+            background = orbRingDrawable(d, "#FF6B35")
             contentDescription = "Nova Live agent orb"
         }
         orbIcon = orb
@@ -233,7 +233,7 @@ class FloatingOrbService : Service() {
             val color = when {
                 isError -> "#EF4444"
                 isBusy -> "#10B981"
-                else -> "#38BDF8"
+                else -> "#FF6B35"
             }
             activeInstance?.updateVisualState(label, color)
         }
